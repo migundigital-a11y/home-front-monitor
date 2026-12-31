@@ -67,7 +67,7 @@
   <div class="col">
     <section><h2>מדד מתיחות אוטומטי (24 שעות)</h2>
       <div class="big" id="tension">–</div><div class="mute" id="count"></div>
-      <div id="bars"></div></section>
+      <div id="bars"></div><div class="mute" id="private"></div></section>
     <section><h2>מגמה</h2><div id="chart"></div></section>
     <section><h2>תקשורת מול רשתות חברתיות (אחוז מהפריטים)</h2><table id="kinds"></table></section>
     <section><h2>ערים בשיח על היערכות וחשש</h2><div id="cities"></div></section>
@@ -137,6 +137,10 @@ function drawWindow(w){
   for(const [id,list] of [["wUp",w.up],["wDown",w.down]]) $(id).replaceChildren(...list.map(t=>el("li",t)));
 }
 
+function drawPrivate(p){
+  const box=document.getElementById("private");
+  box.textContent = p ? `המדד משלב אות מצרפי מקבוצות ומערוצי טלגרם נוספים (משקל 25%): מתיחות ${p.indices.tension} מתוך 10, לעומת ${p.public_tension} במקורות הפומביים. מתפרסמים מספרים בלבד, בלי תוכן ובלי שמות.` : "";
+}
 function draw(){
   const x=data.indices;
   $("tension").textContent=x.tension.toFixed(1); $("tension").className="big "+tone(x.tension);
@@ -162,7 +166,7 @@ function draw(){
     s.append(l); const cap=el("div",null,"split mute"); cap.dir="ltr"; cap.append(el("span",fmt(h[0].t)), el("span","סקאלה 0–10"), el("span",fmt(h[h.length-1].t)));
     $("chart").replaceChildren(s,cap);
   }
-  drawTimeline();
+  drawTimeline(); drawPrivate(data.private);
   drawFeed();
 }
 

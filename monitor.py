@@ -223,6 +223,18 @@ def save_json(path, value):
     os.replace(tmp, path)
 
 
+def private_signal(now):
+    """אות מספרי בלבד שנוצר במחשב המשתמש (telegram_private.py). ישן מ-6 שעות = מתעלמים."""
+    signal = load_json(os.path.join(BASE, "private_signal.json"), None)
+    try:
+        if now - datetime.fromisoformat(signal["updated"]) <= timedelta(hours=6) and "indices" in signal:
+            return {"updated": signal["updated"], "volume": signal["volume"],
+                    "indices": {k: float(v) for k, v in signal["indices"].items()}}
+    except (TypeError, KeyError, ValueError, AttributeError):
+        pass
+    return None
+
+
 def collect():
     now = datetime.now(timezone.utc)
     jobs = [(s[0], lambda s=s: read_rss(s)) for s in RSS]
@@ -261,6 +273,10 @@ def collect():
     sample = [i for i in items if i["source"] != "Google News"]
     indices, by_kind, _, total = compute(sample)
     cities = compute(items)[2]
+    private = private_signal(now)
+    if private:  # המדד הכולל: 75% מקורות ציבוריים, 25% אות הטלגרם
+        private["public_tension"] = indices["tension"]
+        indices["tension"] = round(0.75 * indices["tension"] + 0.25 * private["indices"].get("tension", indices["tension"]), 1)
     stamp = datetime.now(IL).isoformat(timespec="minutes")
     with state_lock:
         history = load_json(HISTORY_FILE, [])
@@ -270,7 +286,7 @@ def collect():
         save_json(DATA_FILE, {"updated": stamp, "total": total, "indices": indices,
                               "by_kind": by_kind, "cities": cities, "markets": markets,
                               "market_error": market_error, "sources": list(sources.values()),
-                              "items": items[:200], "history": history[-300:]})
+                              "items": items[:200], "private": private, "history": history[-300:]})
     print("%s  פריטים: %d  מדד מתיחות: %s" % (stamp, total, indices["tension"]), flush=True)
 
 

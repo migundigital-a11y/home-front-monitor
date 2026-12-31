@@ -3,3 +3,5 @@ history.json
 *.tmp
 __pycache__/
 .claude/
+*.session
+*.bin
