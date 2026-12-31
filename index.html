@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מד העורף</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--line:#2a313c;--text:#e6edf3;--mute:#8b949e;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--info:#58a6ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",Arial,sans-serif}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+  header h1{font-size:18px;margin:0}
+  .mute{color:var(--mute);font-size:12px}
+  .pill{border:1px solid currentColor;border-radius:99px;padding:1px 10px;font-weight:600;white-space:nowrap}
+  .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+  main{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px;padding:12px;align-items:start}
+  .col{display:grid;gap:12px;min-width:0}
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
+  .big{font-size:52px;font-weight:700;line-height:1}
+  .bar{height:8px;background:#21262d;border-radius:4px;overflow:hidden}
+  .bar i{display:block;height:100%}
+  .row{display:grid;grid-template-columns:130px 1fr 40px;gap:8px;align-items:center;margin:6px 0}
+  .item{border-top:1px solid var(--line);padding:8px 0}
+  .split{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  a{color:var(--text);text-decoration:none}a:hover{color:var(--info);text-decoration:underline}
+  table{width:100%;border-collapse:collapse}td,th{padding:4px 2px;border-top:1px solid var(--line);text-align:right;font-weight:400}
+  th{color:var(--mute);font-size:12px}
+  button{background:none;border:1px solid var(--line);color:var(--mute);border-radius:99px;padding:2px 12px;cursor:pointer;font:inherit}
+  button.on{color:var(--text);border-color:var(--info)}
+  .notice{margin:12px 12px 0;padding:10px 14px;border:1px solid var(--warn);border-radius:10px}
+  #feed{max-height:80vh;overflow:auto}
+  svg{width:100%;height:90px;direction:ltr}
+</style>
+</head>
+<body>
+<header>
+  <h1>מד העורף</h1>
+  <span id="level" class="pill warn">טוען…</span>
+  <span class="mute" id="updated"></span>
+  <span class="mute">כלי לא רשמי. להנחיות מחייבות: <a href="https://www.oref.org.il" target="_blank" rel="noopener"><u>פיקוד העורף</u></a></span>
+</header>
+<div class="notice"><strong>כלי ניסיוני ולא רשמי.</strong> הערכת המצב וטווחי הסיכוי נכתבים על ידי בינה מלאכותית ללא בדיקה אנושית, ואינם תחזית או מידע מודיעיני. אין להחליט על פיהם החלטות בטיחות. להנחיות מחייבות: <a href="https://www.oref.org.il" target="_blank" rel="noopener"><u>פיקוד העורף</u></a> או 104.</div>
+<main>
+  <div class="col">
+    <section><h2>מדד מתיחות אוטומטי (24 שעות)</h2>
+      <div class="big" id="tension">–</div><div class="mute" id="count"></div>
+      <div id="bars"></div></section>
+    <section><h2>מגמה</h2><div id="chart"></div></section>
+    <section><h2>תקשורת מול רשתות חברתיות (אחוז מהפריטים)</h2><table id="kinds"></table></section>
+    <section><h2>ערים בשיח על היערכות וחשש</h2><div id="cities"></div></section>
+    <section><h2>מקורות</h2><table id="sources"></table></section>
+  </div>
+  <div class="col">
+    <section><h2>הערכת מצב (כתובה על ידי AI)</h2><div class="mute" id="written"></div><p id="summary"></p><div id="polls"></div></section>
+    <section><h2>מוכנות המרחב האזרחי</h2><div id="readiness"></div></section>
+    <section><h2>חזיתות</h2><div id="fronts"></div></section>
+    <section><h2>הערכת סיכוי להסלמה</h2><div id="scenarios"></div><div id="reasoning"></div></section>
+    <section><h2>שוק תחזיות (Polymarket, חי)</h2><div class="mute">מחיר ה"כן" משקף הימורים של משתתפים, לא מודיעין.</div><table id="markets"></table></section>
+  </div>
+  <div class="col">
+    <section><h2>עדכונים אחרונים</h2><div id="filters"></div><div id="feed"></div></section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+// כל תוכן חיצוני נכנס כטקסט בלבד, וקישורים רק אם הם http/https
+function el(tag, text, cls){ const n=document.createElement(tag); if(text!=null) n.textContent=text; if(cls) n.className=cls; return n; }
+function link(text, url){ if(!/^https?:\/\//i.test(url||"")) return el("span",text); const a=el("a",text); a.href=url; a.target="_blank"; a.rel="noopener noreferrer"; return a; }
+function row(cells, tag="td"){ const tr=el("tr"); cells.forEach(c=>{const td=el(tag); td.append(c); tr.append(td)}); return tr; }
+const tone = v => v>=7 ? "bad" : v>=4 ? "warn" : "ok";
+function meter(pct, kind){ const b=el("div",null,"bar"), i=el("i"); i.style.width=pct+"%"; i.style.background=`var(--${kind})`; b.append(i); return b; }
+const fmt = iso => new Date(iso).toLocaleString("he-IL",{timeZone:"Asia/Jerusalem",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
+const NAMES = {escalation:"הסלמה",anxiety:"חשש ודריכות",preparedness:"היערכות",calm:"אותות רגיעה",resilience:"חוסן"};
+let data, filter="all";
+
+function drawFeed(){
+  const tests={all:()=>true, news:i=>i.kind==="news", social:i=>i.kind==="social",
+    preparedness:i=>i.tags.includes("preparedness"), anxiety:i=>i.tags.includes("anxiety")};
+  const labels={all:"הכל",news:"תקשורת",social:"רשתות",preparedness:"היערכות",anxiety:"חשש"};
+  $("filters").replaceChildren(...Object.keys(labels).map(k=>{const b=el("button",labels[k],k===filter?"on":""); b.onclick=()=>{filter=k; drawFeed()}; return b}));
+  $("feed").replaceChildren(...data.items.filter(tests[filter]).map(i=>{
+    const d=el("div",null,"item"), p=el("div"); p.dir="auto"; p.append(link(i.title,i.link));
+    d.append(p, el("div", `${i.source} · ${fmt(i.time)}${i.tags.length?" · "+i.tags.map(t=>NAMES[t]).join(", "):""}`, "mute")); return d}));
+}
+
+function draw(){
+  const x=data.indices;
+  $("tension").textContent=x.tension.toFixed(1); $("tension").className="big "+tone(x.tension);
+  const age=(Date.now()-new Date(data.updated))/60000;
+  $("updated").textContent=`איסוף אחרון: ${fmt(data.updated)}${age>60?" · ⚠ הנתונים לא עודכנו למעלה משעה":""}`;
+  $("count").textContent=`מתוך 10 · ${data.total} פריטים ביטחוניים נספרו`;
+  $("bars").replaceChildren(...["escalation","anxiety","preparedness","calm"].map(k=>{const r=el("div",null,"row");
+    r.append(el("span",NAMES[k]), meter(x[k]*10, k==="calm"?"ok":tone(x[k])), el("span",x[k].toFixed(1))); return r}));
+  $("kinds").replaceChildren(row(["","תקשורת","רשתות"],"th"), ...Object.keys(NAMES).map(k=>row([NAMES[k], data.by_kind.news[k]+"%", data.by_kind.social[k]+"%"])),
+    row(["פריטים", String(data.by_kind.news.count), String(data.by_kind.social.count)]));
+  const max=Math.max(1,...data.cities.map(c=>c[1]));
+  $("cities").replaceChildren(...data.cities.map(([name,n])=>{const r=el("div",null,"row"); r.append(el("span",name), meter(100*n/max,"info"), el("span",String(n))); return r}));
+  $("sources").replaceChildren(row(["מקור","נאספו","רלוונטיים"],"th"), ...data.sources.map(s=>row([el("span",s.name+(s.error?" ⚠ "+s.error:""),s.error?"bad":""), String(s.fetched), String(s.used)])));
+  $("markets").replaceChildren(...(data.markets.length?data.markets.map(m=>{const l=link(m.question,m.link); l.dir="ltr"; return row([l, Math.round(m.yes*100)+"%"])}):[row(["אין נתונים כרגע"])]));
+  const h=data.history;
+  if(h.length<2){ $("chart").textContent="הגרף יופיע אחרי שתי דגימות לפחות."; }
+  else{
+    const NS="http://www.w3.org/2000/svg", s=document.createElementNS(NS,"svg"), l=document.createElementNS(NS,"polyline");
+    const t0=Date.parse(h[0].t), span=Date.parse(h[h.length-1].t)-t0||1;
+    s.setAttribute("viewBox","0 0 300 90"); s.setAttribute("preserveAspectRatio","none");
+    l.setAttribute("points", h.map(p=>`${300*(Date.parse(p.t)-t0)/span},${88-8.6*p.tension}`).join(" "));
+    l.setAttribute("fill","none"); l.setAttribute("stroke","#58a6ff"); l.setAttribute("stroke-width","2");
+    s.append(l); const cap=el("div",null,"split mute"); cap.dir="ltr"; cap.append(el("span",fmt(h[0].t)), el("span","סקאלה 0–10"), el("span",fmt(h[h.length-1].t)));
+    $("chart").replaceChildren(s,cap);
+  }
+  drawFeed();
+}
+
+function statusRows(id, list, name){
+  $(id).replaceChildren(...list.map(r=>{const d=el("div",null,"item"), top=el("div",null,"split");
+    top.append(el("strong",r[name])); if(r.label) top.append(el("span",r.label,"pill "+r.status)); else top.append(el("span","●",r.status));
+    d.append(top, el("div",r.note,"mute")); return d}));
+}
+function drawAssessment(a){
+  $("level").textContent=a.level;
+  const hours=Math.floor((Date.now()-new Date(a.written))/3600000);
+  $("written").textContent=`נכתבה ב-${fmt(a.written)}. מתוכננת להתעדכן כל 6 שעות.${hours>=8?` ⚠ בת ${hours} שעות, ייתכן שאינה עדכנית.`:""}`;
+  $("written").className=hours>=8?"warn":"mute";
+  $("summary").textContent=a.summary;
+  $("polls").replaceChildren(...a.polls.map(p=>{const d=el("div",null,"item"); d.append(link(p.text,p.link)); return d}));
+  statusRows("readiness", a.readiness, "area");
+  statusRows("fronts", a.fronts, "name");
+  $("scenarios").replaceChildren(...a.scenarios.map(s=>{const d=el("div",null,"item"), top=el("div",null,"split");
+    const range=el("strong",`${s.low}%–${s.high}%`); range.dir="ltr"; top.append(el("span",s.name), range);
+    d.append(top, meter((s.low+s.high)/2,"warn")); return d}));
+  $("reasoning").replaceChildren(...a.reasoning.map(t=>el("p",t,"mute")));
+}
+
+async function refresh(){
+  const get = f => fetch(f,{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject(r.status));
+  try{ data=await get("data.json"); draw(); }catch(e){ $("updated").textContent="אין עדיין נתונים או שהשרת אינו פועל"; }
+  try{ drawAssessment(await get("assessment.json")); }catch(e){ $("written").textContent="אין הערכה כתובה"; }
+}
+refresh(); setInterval(refresh, 60000);
+</script>
+</body>
+</html>

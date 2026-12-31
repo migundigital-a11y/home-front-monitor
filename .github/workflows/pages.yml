@@ -1,0 +1,55 @@
+name: publish
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Restore trend history from the live page
+        run: curl -sf -m 30 "${{ steps.pages.outputs.base_url }}/history.json" -o history.json || rm -f history.json
+      - name: Collect
+        run: python monitor.py --once
+      - name: Keep the previous page if collection mostly failed
+        run: |
+          python - <<'PY'
+          import json, sys
+          d = json.load(open("data.json", encoding="utf-8"))
+          json.load(open("assessment.json", encoding="utf-8"))
+          for s in d["sources"]:
+              print(s["name"], s["fetched"], s["used"], s["error"] or "")
+          sys.exit(0 if d["total"] >= 20 else "too few items: %d" % d["total"])
+          PY
+      - name: Assemble site
+        run: |
+          mkdir site
+          cp index.html data.json assessment.json history.json site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deploy

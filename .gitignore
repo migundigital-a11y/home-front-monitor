@@ -1,0 +1,5 @@
+data.json
+history.json
+*.tmp
+__pycache__/
+.claude/
